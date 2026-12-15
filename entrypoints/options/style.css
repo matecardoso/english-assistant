@@ -1,0 +1,24 @@
+@import 'tailwindcss';
+body {
+  background: #f2f5f8;
+  color: #18263e;
+  font: 16px/1.55 system-ui;
+}
+label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+input,
+select {
+  width: 100%;
+  background: #f7f9fb;
+  border: 1px solid #d2dae3;
+  padding: 10px;
+  border-radius: 9px;
+  font-weight: 400;
+}
+button {
+  cursor: pointer;
+}
