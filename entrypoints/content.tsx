@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { labels, type Task } from '../ai'
 import '../panel.css'
+import { record } from '../speech'
 
 type Cue = { text: string; at: number; context?: string[] }
 type Row = Cue & {
@@ -43,6 +44,35 @@ function Panel() {
   )
 }
 function Study({ video }: { video: string }) {
+  const [controller] = useState(() => new AbortController())
+  const [recording, setRecording] = useState(false)
+  useEffect(() => () => controller.abort(), [controller])
+  async function listen() {
+    const el = player()
+    if (!el || el.closest('.ad-showing'))
+      return report('Abra o vídeo e aguarde o fim do anúncio.')
+    const at = el.currentTime
+    report('')
+    wait(true)
+    setRecording(true)
+    try {
+      await el.play()
+      controller.signal.throwIfAborted()
+      const data = await record(el, controller.signal)
+      if (videoId() !== video || el.closest('.ad-showing')) return
+      el.pause()
+      setRecording(false)
+      const text = await send('transcribe', { data })
+      const cue = { text, at }
+      setLines((prev) => [...prev.slice(-7), cue])
+      freeze(cue)
+    } catch (e) {
+      report((e as Error).message)
+    } finally {
+      wait(false)
+      setRecording(false)
+    }
+  }
   const [lines, setLines] = useState<Cue[]>([])
   const [selected, select] = useState<Cue>()
   const [manual, edit] = useState('')
@@ -177,6 +207,11 @@ function Study({ video }: { video: string }) {
               <button onClick={() => jump(current.at)}>Repetir</button>
             )}
           </div>
+          <button disabled={busy} onClick={listen}>
+            {recording
+              ? 'Gravando… pause para encerrar'
+              : 'Transcrever 10 s com Whisper local'}
+          </button>
           <details>
             <summary>Legendas recentes</summary>
             {lines.map((l, i) => (
@@ -215,7 +250,9 @@ function Study({ video }: { video: string }) {
             />
             <button disabled={!text || !question.trim() || busy}>Enviar</button>
           </form>
-          {busy && <p>Consultando o modelo…</p>}
+          {busy && (
+            <p>{recording ? 'Capturando áudio…' : 'Consultando o modelo…'}</p>
+          )}
           {error && <p role="alert">{error}</p>}
         </>
       )}

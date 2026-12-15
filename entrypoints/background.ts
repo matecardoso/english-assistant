@@ -1,3 +1,4 @@
+import { transcribe } from '../speech'
 import Dexie from 'dexie'
 import { answer, tasks, type Settings, type Task } from '../ai'
 
@@ -5,6 +6,7 @@ const db = new Dexie('EnglishAssistant')
 db.version(1).stores({ history: '++id,video', words: '&text,time' })
 
 async function handle(m: any) {
+  if (m.action === 'transcribe') return transcribe(m.data)
   if (m.action === 'options') return chrome.runtime.openOptionsPage()
   if (m.action === 'words')
     return db.table('words').orderBy('time').reverse().toArray()

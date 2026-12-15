@@ -84,6 +84,13 @@ export async function answer(
   const { url, headers, body } = request(config, task, input)
   if (!(await chrome.permissions.contains({ origins: [origin(config.base)] })))
     throw Error('Autorize o servidor nas configurações.')
+  return infer({ url, headers, body })
+}
+export async function infer({
+  url,
+  headers,
+  body,
+}: ReturnType<typeof request>): Promise<string> {
   const response = await fetch(url, {
     method: 'POST',
     headers,

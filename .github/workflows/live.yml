@@ -20,5 +20,5 @@ jobs:
       - run: |
           docker run --detach --name ollama -p 127.0.0.1:11434:11434 ollama/ollama
           curl --retry 10 --retry-connrefused http://127.0.0.1:11434/api/tags
-          docker exec ollama ollama pull qwen2.5:1.5b
+          docker exec ollama ollama pull qwen2.5:7b
       - run: npm run e2e
