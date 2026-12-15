@@ -104,3 +104,21 @@ small {
 [role='alert'] {
   color: #ffc0aa;
 }
+textarea {
+  display:block;
+  width:100%;
+  resize:vertical;
+  font:16px/1.5 system-ui;
+  margin:10px 0;
+  padding:10px;
+  color:white;
+  background:#0d1728;
+  border:1px solid #41516a;
+  border-radius:10px;
+  user-select:text;
+  overscroll-behavior:contain;
+}
+textarea::selection{background:#85e5cd;color:#102e30}
+textarea::placeholder{color:#b6c9e6}
+.live>div{padding:8px 0;border-bottom:1px solid #41516a}
+button[aria-pressed=true]:disabled{opacity:1}

@@ -23,9 +23,14 @@ Clique no ícone da extensão. Configure os modelos e salve. Cada tarefa aceita 
 
 ## Uso e privacidade
 
-Em www.youtube.com/watch, ligue as legendas em inglês e clique em **Estudar inglês**. Selecione uma legenda recente, pause ou digite um trecho. **Repetir** retorna ao instante aproximado da captura. Tradução, explicação e tutor são acionados manualmente. Salvar guarda uma resposta por trecho e substitui a anterior para o mesmo texto. O vocabulário é compartilhado entre vídeos. O histórico mostra os 60 registros mais recentes do vídeo e pode ser apagado separadamente.
+Em www.youtube.com/watch, ligue as legendas em inglês e clique em **Estudar inglês**. Selecione uma legenda recente, pause ou digite um trecho. **Repetir** retorna ao instante aproximado da captura. O painel guarda a última escolha de modo neste navegador.
 
-Os provedores recebem o trecho e até cinco legendas anteriores. O tutor recebe também a pergunta e até seis trocas anteriores desse vídeo. O histórico e o vocabulário ficam no IndexedDB da extensão. As chaves ficam no armazenamento local da extensão, sem criptografia adicional. Não inclua chaves em arquivos do projeto. Desativar uma tarefa e salvar remove sua configuração. As permissões de site já concedidas podem ser revogadas no Chrome.
+- **Imersão** é o padrão. A transcrição exibe inglês. Selecione uma palavra ou várias linhas com o mouse e clique em **Traduzir**. O tutor usa a seleção, a frase de origem, a tradução e as perguntas anteriores daquele trecho. Clique em **Limpar seleção** para voltar ao trecho atual.
+- **Tradução ao vivo** envia automaticamente as novas legendas ao provedor configurado para tradução. Pode haver cobrança por chamada. As últimas três traduções aparecem abaixo do inglês. A velocidade depende do modelo. Ao mudar para imersão, a fila é descartada. Uma chamada já enviada pode ser cobrada.
+
+As últimas 300 linhas ficam no painel enquanto ele permanece aberto. Durante a seleção, a área de leitura fica parada e as legendas continuam chegando. Ao sair da caixa de texto, a rolagem volta ao vivo e o trecho selecionado fica fixo para perguntas. A captura contínua depende das legendas do YouTube. A transcrição por Whisper é manual, em trechos de até dez segundos. As traduções automáticas não entram no histórico de consultas manuais. Salvar guarda uma resposta por trecho e substitui a anterior para o mesmo texto. O vocabulário é compartilhado entre vídeos. O histórico mostra os 60 registros mais recentes do vídeo e pode ser apagado separadamente.
+
+Os provedores recebem o trecho e até cinco legendas anteriores. O tutor recebe também a pergunta e até seis trocas anteriores do trecho selecionado. O histórico e o vocabulário ficam no IndexedDB da extensão. As chaves ficam no armazenamento local da extensão, sem criptografia adicional. Não inclua chaves em arquivos do projeto. Desativar uma tarefa e salvar remove sua configuração. As permissões de site já concedidas podem ser revogadas no Chrome.
 
 A captura depende das legendas renderizadas pelo player enquanto o painel está aberto. Não há suporte a Shorts, players incorporados ou painel em tela cheia. Sem legendas, use a entrada manual ou o Whisper local. Mudanças no HTML do YouTube podem afetar a captura.
 

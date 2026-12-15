@@ -57,10 +57,40 @@ try {
       document.querySelector('video')?.currentTime > 0 &&
       document.querySelector('.ytp-caption-segment')?.textContent?.trim(),
   )
-  await panel.getByText('Pausar e fixar').click()
+  const transcript = panel.getByLabel('Transcrição em inglês')
+  await page.waitForFunction(() =>
+    document
+      .querySelector('english-assistant')
+      ?.shadowRoot?.querySelector('textarea')
+      ?.value.trim(),
+  )
+  await transcript.focus()
+  await transcript.press('Control+a')
+  await panel.getByText('Trecho selecionado').waitFor()
+  const picked = await panel.locator('.line div').innerText()
+  assert.ok(picked.trim())
+  const before = await page
+    .locator('#movie_player video')
+    .first()
+    .evaluate((el) => el.currentTime)
   await panel.getByText('Traduzir', { exact: true }).click()
   await panel.locator('article p').first().waitFor()
-  console.log(await panel.locator('article').first().innerText())
+  await panel
+    .getByPlaceholder('Pergunte ao tutor…')
+    .fill('Como posso usar isso em outra frase?')
+  await panel.getByText('Enviar', { exact: true }).click()
+  await panel.locator('article').nth(1).waitFor()
+  assert.equal(await panel.locator('.line div').innerText(), picked)
+  await panel.getByText('Tradução ao vivo', { exact: true }).click()
+  await panel.locator('.live>div').first().waitFor()
+  assert.ok(
+    (await page
+      .locator('#movie_player video')
+      .first()
+      .evaluate((el) => el.currentTime)) > before,
+  )
+  await panel.getByText('Imersão', { exact: true }).click()
+  assert.equal(await panel.locator('.live').count(), 0)
   await panel.getByText('Salvar', { exact: true }).first().click()
   await panel.getByText('Salvo', { exact: true }).first().waitFor()
   await page.reload({ waitUntil: 'domcontentloaded' })

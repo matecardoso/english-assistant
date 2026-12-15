@@ -1,11 +1,12 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { create } from 'zustand'
 import { labels, type Task } from '../ai'
 import '../panel.css'
 import { record } from '../speech'
 
-type Cue = { text: string; at: number; context?: string[] }
+import { appendCue, type Cue, type Mode } from '../transcript'
+import { Transcript } from '../TranscriptView'
 type Row = Cue & {
   video: string
   action: Task
@@ -60,11 +61,11 @@ function Study({ video }: { video: string }) {
       controller.signal.throwIfAborted()
       const data = await record(el, controller.signal)
       if (videoId() !== video || el.closest('.ad-showing')) return
-      el.pause()
+
       setRecording(false)
       const text = await send('transcribe', { data })
       const cue = { text, at }
-      setLines((prev) => [...prev.slice(-7), cue])
+      setLines((prev) => [...prev.slice(-299), cue])
       freeze(cue)
     } catch (e) {
       report((e as Error).message)
@@ -73,8 +74,18 @@ function Study({ video }: { video: string }) {
       setRecording(false)
     }
   }
+  const [mode, setMode] = useState<Mode>()
+  const [translations, store] = useState<Map<Cue, string>>(new Map())
+  const [liveError, fail] = useState('')
+  const [pending, setPending] = useState(false)
+  const queue = useRef<Cue[]>([])
+  const inFlight = useRef<Cue | undefined>(undefined)
+  const active = useRef(false)
+  const completed = useRef(new WeakSet<Cue>())
+  const generation = useRef(0)
+  const latest = useRef<Cue | undefined>(undefined)
   const [lines, setLines] = useState<Cue[]>([])
-  const [selected, select] = useState<Cue>()
+  const [selected, select] = useState<Cue & { translation?: string }>()
   const [manual, edit] = useState('')
   const [question, ask] = useState('')
   const [history, update] = useState<Row[]>([])
@@ -85,6 +96,82 @@ function Study({ video }: { video: string }) {
   const [term, define] = useState('')
   const current = selected || lines.at(-1)
   const text = manual.trim() || current?.text || ''
+  const newest = lines.at(-1)
+  useEffect(() => {
+    send('mode')
+      .then(setMode)
+      .catch((e) => report(e.message))
+  }, [])
+  async function switchMode(next: Mode) {
+    generation.current++
+    queue.current = []
+    latest.current = undefined
+    inFlight.current = undefined
+    fail('')
+    setPending(false)
+    setMode(next)
+    try {
+      await send('mode', { mode: next })
+    } catch (e) {
+      report((e as Error).message)
+    }
+  }
+  async function drain() {
+    if (active.current) return
+    active.current = true
+    while (queue.current.length && !controller.signal.aborted) {
+      const cue = queue.current.shift()!
+      inFlight.current = cue
+      const id = generation.current
+      setPending(true)
+      try {
+        const result = await send('translate', {
+          ...cue,
+          video,
+          automatic: true,
+        })
+        if (id !== generation.current || controller.signal.aborted) continue
+        completed.current.add(cue)
+        store(
+          (prev) => new Map([...Array.from(prev).slice(-299), [cue, result]]),
+        )
+      } catch (e) {
+        if (id !== generation.current) continue
+        queue.current = []
+        fail((e as Error).message)
+      }
+    }
+    inFlight.current = undefined
+    active.current = false
+    setPending(false)
+  }
+  useEffect(() => {
+    if (mode !== 'live' || !newest || liveError) return
+    const prior = latest.current
+    latest.current = newest
+    if (
+      prior &&
+      prior !== newest &&
+      prior.at !== newest.at &&
+      !completed.current.has(prior) &&
+      !queue.current.includes(prior) &&
+      prior !== inFlight.current
+    ) {
+      queue.current.push(prior)
+      void drain()
+    }
+    const timer = setTimeout(() => {
+      if (
+        completed.current.has(newest) ||
+        queue.current.includes(newest) ||
+        inFlight.current === newest
+      )
+        return
+      queue.current.push(newest)
+      void drain()
+    }, 800)
+    return () => clearTimeout(timer)
+  }, [mode, newest, liveError])
   async function refresh() {
     update(await send('history', { video }))
     save(await send('words'))
@@ -103,19 +190,12 @@ function Study({ video }: { video: string }) {
         .trim()
       if (!text) return
       const at = el.currentTime
-      setLines((prev) =>
-        prev.at(-1)?.text === text
-          ? prev
-          : [
-              ...prev.slice(-7),
-              { text, at, context: prev.slice(-5).map((l) => l.text) },
-            ],
-      )
+      setLines((prev) => appendCue(prev, text, at))
     }, 250)
     return () => clearInterval(timer)
   }, [])
   function freeze(cue: Cue) {
-    player()?.pause()
+    if (selected?.text !== cue.text || selected?.at !== cue.at) ask('')
     select(cue)
     edit('')
     report('')
@@ -124,10 +204,17 @@ function Study({ video }: { video: string }) {
     if (!text || busy) return
     const cue = {
       text,
+      source: manual.trim() ? undefined : current?.source,
+      translation:
+        current && !manual.trim()
+          ? (selected?.translation ?? translations.get(current))
+          : undefined,
       context: current?.context || [],
       at: current?.at ?? player()?.currentTime ?? 0,
     }
-    freeze(cue)
+    select(cue)
+    edit('')
+    report('')
     wait(true)
     try {
       await send(action, {
@@ -153,12 +240,16 @@ function Study({ video }: { video: string }) {
     edit('')
     show('Estudar')
   }
+  const liveLines = lines.filter((l) => translations.has(l))
   const rows =
     tab === 'Vocabulário'
       ? words
       : [...history]
           .reverse()
-          .filter((r) => tab === 'Histórico' || r.text === text)
+          .filter(
+            (r) =>
+              tab === 'Histórico' || (r.text === text && r.at === current?.at),
+          )
   return (
     <aside>
       <header>
@@ -180,25 +271,78 @@ function Study({ video }: { video: string }) {
       </nav>
       {tab === 'Estudar' && (
         <>
-          <div className="line">
-            {current?.text ||
-              'Ative as legendas em inglês no player ou digite um trecho abaixo.'}
+          <div className="bar" aria-label="Modo de estudo">
+            <button
+              disabled={!mode || mode === 'immersion'}
+              aria-pressed={mode === 'immersion'}
+              onClick={() => switchMode('immersion')}
+            >
+              Imersão
+            </button>
+            <button
+              disabled={!mode || mode === 'live'}
+              aria-pressed={mode === 'live'}
+              onClick={() => switchMode('live')}
+            >
+              Tradução ao vivo
+            </button>
           </div>
+          <small>
+            {mode === 'live'
+              ? 'O provedor recebe as legendas automaticamente. Pode haver cobrança por uso.'
+              : 'Selecione um trecho e clique em Traduzir. O modo ao vivo envia legendas ao provedor e pode gerar custos.'}
+          </small>
+          <Transcript lines={lines} onPick={freeze} />
+          {mode === 'live' && (
+            <>
+              <section className="live" aria-live="polite">
+                {liveLines.slice(-3).map((l, i) => (
+                  <div key={i}>
+                    <small>{l.text}</small>
+                    <div>{translations.get(l)}</div>
+                  </div>
+                ))}
+                {pending && <small>Traduzindo…</small>}
+              </section>
+              {liveError && (
+                <div role="alert">
+                  {liveError}{' '}
+                  <button
+                    onClick={() => {
+                      latest.current = undefined
+                      fail('')
+                    }}
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+          {selected && (
+            <div className="line">
+              <small>Trecho selecionado</small>
+              <div>{selected.text}</div>
+            </div>
+          )}
           <div className="bar">
             {selected ? (
               <button
                 onClick={() => {
                   select(undefined)
                   edit('')
-                  void player()?.play()
+                  ask('')
                 }}
               >
-                Continuar vídeo
+                Limpar seleção
               </button>
             ) : (
               <button
                 disabled={!current}
-                onClick={() => current && freeze(current)}
+                onClick={() => {
+                  player()?.pause()
+                  if (current) freeze(current)
+                }}
               >
                 Pausar e fixar
               </button>
@@ -212,14 +356,6 @@ function Study({ video }: { video: string }) {
               ? 'Gravando… pause para encerrar'
               : 'Transcrever 10 s com Whisper local'}
           </button>
-          <details>
-            <summary>Legendas recentes</summary>
-            {lines.map((l, i) => (
-              <button key={i} onClick={() => freeze(l)}>
-                {l.text}
-              </button>
-            ))}
-          </details>
           <input
             placeholder="Trecho ou expressão específica"
             value={manual}
@@ -244,6 +380,7 @@ function Study({ video }: { video: string }) {
             }}
           >
             <input
+              disabled={busy}
               placeholder="Pergunte ao tutor…"
               value={question}
               onChange={(e) => ask(e.target.value)}
