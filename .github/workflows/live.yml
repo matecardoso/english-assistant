@@ -1,0 +1,24 @@
+name: Chrome and YouTube
+on:
+  push:
+    branches: [validation/live-chrome]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check && npm test && npm run build
+      - run: npx playwright install chromium --no-shell
+      - run: |
+          docker run --detach --name ollama -p 127.0.0.1:11434:11434 ollama/ollama
+          curl --retry 10 --retry-connrefused http://127.0.0.1:11434/api/tags
+          docker exec ollama ollama pull qwen2.5:1.5b
+      - run: npm run e2e
