@@ -51,4 +51,4 @@ npm run e2e
 npm run zip
 ```
 
-O teste de navegador carrega o Manifest V3 no Chrome for Testing e usa o YouTube e o Ollama locais ou acessíveis pela rede. Inicie o Ollama e instale o modelo com `ollama pull qwen2.5:7b`. Use MODEL para indicar outro modelo e CHROMIUM para indicar outro executável compatível. O teste requer reprodução e legendas disponíveis. Uma resposta do modelo não garante que o sentido esteja correto.
+O teste de navegador carrega a extensão no Chrome for Testing, abre um vídeo público do YouTube e consulta o Ollama local. Inicie o Ollama e instale o modelo com `ollama pull qwen2.5:7b`. Use MODEL para indicar outro modelo e CHROMIUM para indicar outro executável compatível. O teste requer reprodução e legendas disponíveis. Uma resposta do modelo não garante que o sentido esteja correto.

@@ -40,7 +40,8 @@ try {
     )
     assert.ok(response.value?.trim(), response.error)
     console.log(action, response.value)
-    if(action==='explain')assert.match(response.value,/boa sorte|desejar sorte|good luck/i)
+    if (action === 'explain')
+      assert.match(response.value, /boa sorte|desejar sorte|good luck/i)
   }
   await page.goto('https://www.youtube.com/watch?v=UF8uR6Z6KLc', {
     waitUntil: 'domcontentloaded',
